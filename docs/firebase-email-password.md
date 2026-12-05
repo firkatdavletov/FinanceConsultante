@@ -1,7 +1,7 @@
 # Email/password: контракт для Android Fillin
 
 Сервер принимает Firebase ID token от Google (`google.com`) и Email/Password (`password`).
-Регистрация, пароль, письма и Firebase-сессия обслуживаются Firebase SDK в приложении.
+Регистрация, пароль, подтверждение email и Firebase-сессия обслуживаются Firebase SDK в приложении.
 Пароль и refresh token не передаются FinanceConsultante. Сервер не выдаёт собственный JWT.
 Android-реализация и настройка Firebase Console в эту серверную поставку не входят.
 
@@ -148,11 +148,19 @@ password-вход должен иметь подтверждённый email. Go
 
 ## Восстановление пароля
 
-Вызвать `FirebaseAuth.sendPasswordResetEmail(email)`. Письмо открывает стандартную страницу Firebase
-в браузере. После смены пароля пользователь возвращается в Fillin и входит с новым паролем.
-Учитывать возможную недействительность прежней сессии по обычным правилам 401.
-Для результата запроса использовать нейтральный текст: «Если для адреса доступно восстановление,
-вы получите письмо». Не сообщать, существует ли пользователь; ошибки сети/лимиты позволяют повтор позже.
+Экран входа отправляет `POST /api/v4/auth/password-reset` с JSON `{"email":"user@example.test"}`.
+Запрос доступен до входа. Сервер вызывает Firebase Auth `accounts:sendOobCode` с типом
+`PASSWORD_RESET` и заголовком `X-Firebase-Locale: ru`. Письмо открывает стандартную страницу Firebase
+в браузере. После смены пароля пользователь возвращается в приложение и входит с новым паролем.
+
+Ответ `204 No Content` одинаков для принятого запроса и неизвестного или отключённого аккаунта.
+Ошибки возвращают `400 invalid_email`, `429 password_reset_rate_limited` или `503 auth_unavailable`.
+Ответы имеют `Cache-Control: no-store`.
+
+Перед выпуском Android добавьте на сервере `FIREBASE_WEB_API_KEY` из настроек того же Firebase-проекта,
+который указан в `FIREBASE_PROJECT_ID`. Ключ должен разрешать Identity Toolkit API для запросов сервера.
+При отсутствии ключа маршрут возвращает `503`. Проверьте доставку и смену пароля на выделенном тестовом аккаунте.
+[Firebase Auth REST API](https://firebase.google.com/docs/reference/rest/auth#section-send-password-reset-email)
 
 ## Выпуск и проверка
 

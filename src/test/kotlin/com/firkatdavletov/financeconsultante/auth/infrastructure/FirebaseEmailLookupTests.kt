@@ -23,6 +23,7 @@ class FirebaseEmailLookupTests {
                 FirebaseAuthenticationController(
                     Mockito.mock(FirebaseAuthenticationService::class.java),
                     FirebaseAdminEmailLookup { auth },
+                    { error("Unexpected password reset") },
                 ),
             ).setControllerAdvice(FirebaseAuthenticationErrors())
             .build()

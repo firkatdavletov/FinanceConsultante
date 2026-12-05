@@ -4,7 +4,10 @@ import com.firkatdavletov.financeconsultante.auth.application.EmailNotVerified
 import com.firkatdavletov.financeconsultante.auth.application.FirebaseAuthenticationService
 import com.firkatdavletov.financeconsultante.auth.application.FirebaseAuthenticationUnavailable
 import com.firkatdavletov.financeconsultante.auth.application.FirebaseEmailLookup
+import com.firkatdavletov.financeconsultante.auth.application.FirebasePasswordReset
 import com.firkatdavletov.financeconsultante.auth.application.InvalidFirebaseToken
+import com.firkatdavletov.financeconsultante.auth.application.InvalidPasswordResetEmail
+import com.firkatdavletov.financeconsultante.auth.application.PasswordResetRateLimited
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.http.CacheControl
 import org.springframework.http.HttpHeaders
@@ -22,6 +25,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 class FirebaseAuthenticationController(
     private val service: FirebaseAuthenticationService,
     private val emailLookup: FirebaseEmailLookup,
+    private val passwordReset: FirebasePasswordReset,
 ) {
     @PostMapping("/api/v4/auth/firebase")
     fun authenticate(
@@ -30,12 +34,24 @@ class FirebaseAuthenticationController(
 
     @PostMapping("/api/v4/auth/email-exists")
     fun emailExists(
-        @RequestBody request: EmailLookupRequest,
+        @RequestBody request: EmailAddressRequest,
     ): ResponseEntity<EmailLookupResponse> {
-        val email = request.email.orEmpty().trim()
-        if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.matches(email)) throw InvalidLookupEmail()
-        val result = EmailLookupResponse(emailLookup.exists(email))
+        val result = EmailLookupResponse(emailLookup.exists(validateEmail(request.email)))
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(result)
+    }
+
+    @PostMapping("/api/v4/auth/password-reset")
+    fun requestPasswordReset(
+        @RequestBody request: EmailAddressRequest,
+    ): ResponseEntity<Void> {
+        passwordReset.send(validateEmail(request.email))
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build()
+    }
+
+    private fun validateEmail(value: String?): String {
+        val email = value.orEmpty().trim()
+        if (email.length > MAX_EMAIL_LENGTH || !EMAIL_PATTERN.matches(email)) throw InvalidAuthEmail()
+        return email
     }
 
     private companion object {
@@ -44,7 +60,7 @@ class FirebaseAuthenticationController(
     }
 }
 
-data class EmailLookupRequest(
+data class EmailAddressRequest(
     val email: String? = null,
 )
 
@@ -52,13 +68,20 @@ data class EmailLookupResponse(
     val exists: Boolean,
 )
 
-private class InvalidLookupEmail : RuntimeException()
+private class InvalidAuthEmail : RuntimeException()
 
 @RestControllerAdvice(assignableTypes = [FirebaseAuthenticationController::class])
 class FirebaseAuthenticationErrors {
-    @ExceptionHandler(InvalidLookupEmail::class)
+    @ExceptionHandler(InvalidAuthEmail::class, InvalidPasswordResetEmail::class)
     fun invalidEmail(): ResponseEntity<Map<String, String>> =
         ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).body(mapOf("code" to "invalid_email"))
+
+    @ExceptionHandler(PasswordResetRateLimited::class)
+    fun passwordResetRateLimited(): ResponseEntity<Map<String, String>> =
+        ResponseEntity
+            .status(HttpStatus.TOO_MANY_REQUESTS)
+            .cacheControl(CacheControl.noStore())
+            .body(mapOf("code" to "password_reset_rate_limited"))
 
     @ExceptionHandler(EmailNotVerified::class)
     fun emailNotVerified(): ResponseEntity<Map<String, String>> =

@@ -4,6 +4,7 @@ import com.firkatdavletov.financeconsultante.auth.application.FirebaseAccountDel
 import com.firkatdavletov.financeconsultante.auth.application.FirebaseAuthenticationService
 import com.firkatdavletov.financeconsultante.auth.application.FirebaseEmailLookup
 import com.firkatdavletov.financeconsultante.auth.application.FirebaseIdTokenVerifier
+import com.firkatdavletov.financeconsultante.auth.application.FirebasePasswordReset
 import com.firkatdavletov.financeconsultante.auth.application.FirebaseUserStore
 import com.google.auth.oauth2.GoogleCredentials
 import com.google.firebase.FirebaseApp
@@ -17,11 +18,16 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.context.annotation.Lazy
+import org.springframework.http.client.JdkClientHttpRequestFactory
+import org.springframework.web.client.RestClient
+import java.net.http.HttpClient
+import java.time.Duration
 import java.util.UUID
 
 @ConfigurationProperties("app.firebase-auth")
 data class FirebaseAuthProperties(
     val projectId: String = "",
+    val webApiKey: String = "",
 )
 
 @Configuration(proxyBeanMethods = false)
@@ -61,6 +67,25 @@ class FirebaseAuthConfiguration {
     @ConditionalOnMissingBean(FirebaseEmailLookup::class)
     fun firebaseEmailLookup(session: ObjectProvider<FirebaseAdminSession>): FirebaseEmailLookup =
         FirebaseAdminEmailLookup { session.getObject().auth }
+
+    @Bean
+    @ConditionalOnMissingBean(FirebasePasswordReset::class)
+    fun firebasePasswordReset(
+        builder: RestClient.Builder,
+        properties: FirebaseAuthProperties,
+    ): FirebasePasswordReset {
+        val timeout = Duration.ofMillis(TIMEOUT_MILLIS.toLong())
+        val httpClient = HttpClient.newBuilder().connectTimeout(timeout).build()
+        val requestFactory = JdkClientHttpRequestFactory(httpClient)
+        requestFactory.setReadTimeout(timeout)
+        val client =
+            builder
+                .clone()
+                .baseUrl("https://identitytoolkit.googleapis.com")
+                .requestFactory(requestFactory)
+                .build()
+        return FirebaseRestPasswordReset(client, properties.webApiKey.trim())
+    }
 
     @Bean
     fun firebaseAuthenticationService(

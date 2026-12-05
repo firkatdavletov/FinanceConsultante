@@ -688,8 +688,9 @@ opt-in облака. Создание локального бюджета не �
 `checkRevoked=true` и project ID; проверенные claims `google.com` или `password` образуют идентичность.
 Для `password` требуются непустой email и boolean `email_verified=true`: отсутствие email даёт 401,
 неподтверждённый email — `403 email_not_verified` с no-store на всех Firebase endpoints до SQL.
-Google-вход сохраняет прежние правила. Пароли, регистрация и письма обслуживаются клиентским Firebase SDK;
-привязка способов входа сохраняет UID, server UUID и членства. Слияния по email нет.
+Google-вход сохраняет прежние правила. Регистрация, вход по паролю и подтверждение email используют Firebase SDK.
+Восстановление с экрана входа вызывает серверный маршрут, который просит Firebase Auth отправить письмо.
+Привязка способов входа сохраняет UID, server UUID и членства. Слияния по email нет.
 [Контракт Email/Password](docs/firebase-email-password.md). Клиентский UID
 не является источником доверия. Уникальность `firebase_user.firebase_uid` и один SQL
 upsert обеспечивают стабильный UUID без гонки при первом входе. Проверка внешнего

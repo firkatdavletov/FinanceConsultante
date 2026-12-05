@@ -51,6 +51,7 @@ app:
   firebase-auth:
     enabled: ${FIREBASE_AUTH_ENABLED:false}
     project-id: ${FIREBASE_PROJECT_ID:}
+    web-api-key: ${FIREBASE_WEB_API_KEY:}
   mobile-api:
     enabled: false
   operations:
