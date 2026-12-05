@@ -2,6 +2,7 @@ package com.firkatdavletov.financeconsultante.auth.infrastructure
 
 import com.firkatdavletov.financeconsultante.auth.application.FirebaseAccountDeleter
 import com.firkatdavletov.financeconsultante.auth.application.FirebaseAuthenticationService
+import com.firkatdavletov.financeconsultante.auth.application.FirebaseEmailLookup
 import com.firkatdavletov.financeconsultante.auth.application.FirebaseIdTokenVerifier
 import com.firkatdavletov.financeconsultante.auth.application.FirebaseUserStore
 import com.google.auth.oauth2.GoogleCredentials
@@ -55,6 +56,11 @@ class FirebaseAuthConfiguration {
     @ConditionalOnMissingBean(FirebaseAccountDeleter::class)
     fun firebaseAccountDeleter(session: ObjectProvider<FirebaseAdminSession>): FirebaseAccountDeleter =
         FirebaseAdminAccountDeleter { session.getObject().auth }
+
+    @Bean
+    @ConditionalOnMissingBean(FirebaseEmailLookup::class)
+    fun firebaseEmailLookup(session: ObjectProvider<FirebaseAdminSession>): FirebaseEmailLookup =
+        FirebaseAdminEmailLookup { session.getObject().auth }
 
     @Bean
     fun firebaseAuthenticationService(

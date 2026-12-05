@@ -33,12 +33,19 @@ Android-реализация и настройка Firebase Console в эту с
    недостаточно для сервера: подтверждение должно попасть в новый токен.
 5. С этим токеном вызвать `POST /api/v4/auth/firebase`, затем `GET /api/v4/budgets`.
 
-Пока адрес не подтверждён, все Firebase endpoints сервера возвращают `403 email_not_verified`.
+Пока адрес не подтверждён, защищённые Firebase endpoints сервера возвращают `403 email_not_verified`.
 Пользователь не записывается в `firebase_user`, членство и бюджет не создаются. Локальный offline-режим
 Fillin остаётся доступным; несинхронизированные данные нужно сохранить до завершения облачного входа.
 Повторная отправка письма выполняется через SDK и может ограничиваться Firebase.
 
 ## Вход и API
+
+Перед входом Android вызывает `POST /api/v4/auth/email-exists` с JSON `{"email":"user@example.test"}`.
+Запрос доступен без Firebase ID token. Ответ `200` содержит `{"exists":true}` для существующего
+Firebase-аккаунта и `{"exists":false}` для `USER_NOT_FOUND`. Для некорректного адреса сервер
+возвращает `400 invalid_email`, для сбоя Firebase — `503 auth_unavailable`. Ответы имеют
+`Cache-Control: no-store`. Серверной учётной записи требуется разрешение `firebaseauth.users.get`.
+Выпустите сервер с новым методом до выпуска Android-клиента.
 
 Выполнить `signInWithEmailAndPassword(email, password)`. Получить `currentUser.getIdToken(false)`
 и передать ID token в Bearer-заголовке по HTTPS. Google и password используют один контракт.
